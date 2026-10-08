@@ -1,265 +1,199 @@
-# Part 8 — Two people, one thermostat
+# Part 9 — Winter is coming
 
 > New here? Start with the welcome page on the `main` branch to get set up.
 
 ## The story
 
-You and your housemate have both been busy with the bedroom thermostat:
+The nights are drawing in, and the house is getting ready for winter:
 
-- **You** want the heating on earlier on Monday mornings: 06:30 instead of 07:00.
-- **Your housemate** has installed the latest firmware on the bedroom thermostat, version 1.0.1, so its settings
-  file is now in **Fahrenheit**, like the living room's.
+- Your housemate has been planning a **winter schedule for the living room**, with the heating on every weekday
+  evening, not just Mondays. But they did it on their laptop, using an **old copy** of the house's settings from
+  before the living room's firmware update: version 1.0.0, in **Celsius**. Your living room is on 1.0.1, in
+  Fahrenheit. Their work is on the `part-9-housemate` branch.
+- Your American cousin is coming for Christmas, and would like to see the **winter heating in Fahrenheit**.
 
-You each made your change on your own copy of the settings. Your housemate's update is waiting on the
-`part-8-housemate` branch. Now the two have to be brought together.
+This last part puts together everything you've learned. Each task says what to do and which part covered it, with
+a hint. Try it yourself first; if you get stuck, open **Show me how**.
 
-## New ideas
+## Tasks
 
-- **Branch** — a separate line of changes to the same files. You're working on `part-8`; your housemate made their
-  change on `part-8-housemate`.
-- **Merging** — combining the changes from two branches. A merge looks at three versions of a file:
-  - the **base**: the file as it was before either of you changed it,
-  - the **local** version: yours, and
-  - the **remote** version: the one being merged in, your housemate's.
-- **Conflict** — when a merge can't work out how to combine the changes by itself, and asks a person to decide.
-- **Semantic merge** — merging by what the settings *mean*, rather than line by line. Omni understands that your
-  change and your housemate's are about different things: *when* the heating comes on, and *which units* the file
-  uses. And it knows how to translate one version of the file into another, so it can combine them.
-- **Merge driver** — a tool that git hands files to when merging them. You'll make Omni the merge driver for the
-  thermostat files.
+### 1. Check that Omni is your merge driver
 
-This part uses `git`, the tool that keeps track of the tutorial's branches, as well as Omni. If you're using an AI
-assistant, it can run the `git` commands for you.
+You'll need Omni to merge the living room. The `.gitattributes` line from part 8 is already in the repository, but
+the `git config` settings belong to your copy only.
 
-## Steps
+*Covered in: part 8, step 5.*
 
-### 1. Make your change
+<details>
+<summary>Show me how</summary>
 
-In `thermostats/bedroom.yaml`, change Monday's `"07:00": 20` to `"06:30": 20`:
-
-```yaml
-schedule:
-  Monday:
-    "06:30": 20
-    "22:00": 15
-```
-
-Save it as a commit on your branch:
+Check whether the merge driver is set up:
 
 ```bash
-git commit -am "Warm the bedroom earlier on Mondays"
+git config --get merge.omni.driver
 ```
 
-**AI assistant** — or ask:
-
-> In `thermostats/bedroom.yaml`, change Monday's 07:00 to 06:30, keeping the temperature at 20, and commit it with the
-> message "Warm the bedroom earlier on Mondays".
-
-**Web app**
-
-> 🚧 TODO(web): edit and commit the change on the `part-8` branch.
-
-### 2. See your housemate's change
-
-```bash
-git show part-8-housemate
-```
-
-Your housemate migrated the bedroom to version 1.0.1, just as you did for the living room in part 5. The `$schema`
-line now says `1.0.1`, and every temperature has been converted to Fahrenheit: 20 became 68, and 15 became 59.
-
-To git, that's a change to almost every line in the file.
-
-### 3. Try an ordinary merge
-
-Merge your housemate's branch into yours:
-
-```bash
-git merge part-8-housemate
-```
-
-**AI assistant** — or ask:
-
-> Merge the `part-8-housemate` branch into this one with git.
-
-Git stops with a conflict:
-
-```text
-CONFLICT (content): Merge conflict in thermostats/bedroom.yaml
-Automatic merge failed; fix conflicts and then commit the result.
-```
-
-Open `thermostats/bedroom.yaml`:
-
-```text
-$schema: omni:local/thermostat_model?schema=1.0.1
-name: Bedroom
-schedule:
-  Monday:
-<<<<<<< HEAD
-    "06:30": 20
-    "22:00": 15
-=======
-    07:00: 68
-    22:00: 59
->>>>>>> part-8-housemate
-  Saturday:
-    09:00: 68
-    23:00: 59
-```
-
-Git merges line by line. Where only your housemate changed a line, it took their version: the `$schema` line and
-Saturday. Where you both changed Monday, it has put both versions between markers, `<<<<<<<` to `>>>>>>>`, and
-wants you to choose.
-
-### 4. Resolve it by hand, and see what goes wrong
-
-The obvious way to resolve it is to keep your Monday, since your housemate didn't mean to change the times. Edit
-Monday to keep just your two lines, deleting the markers and your housemate's lines:
-
-```yaml
-  Monday:
-    "06:30": 20
-    "22:00": 15
-```
-
-Now validate the bedroom.
-
-**AI assistant**
-
-> Validate `thermostats/bedroom.yaml` with Omni.
-
-**Command line**
-
-```bash
-omni validate thermostats/bedroom.yaml
-```
-
-It fails:
-
-```text
-FAIL thermostats/bedroom.yaml
-MINIMUM must be >= 41
-> 5 |     "06:30": 20
-```
-
-The file says it's on version 1.0.1, which is in Fahrenheit, but your Monday lines are still in Celsius. You've
-just asked for the bedroom to be heated to 20 °F, about −7 °C. Thankfully, the rules from part 2 caught it. To fix it
-by hand, you'd have to convert your temperatures yourself, and that's an easy mistake to make, or to miss.
-
-Abandon this merge, putting everything back as it was before step 3:
-
-```bash
-git merge --abort
-```
-
-### 5. Make Omni the merge driver
-
-Tell git to hand thermostat files to Omni when merging them. It takes two parts.
-
-First, tell git that thermostat files use a merge driver called `omni`, by adding this line to the end of the
-`.gitattributes` file at the top of the repository:
-
-```text
-thermostats/* merge=omni
-```
-
-Commit it:
-
-```bash
-git commit -am "Merge thermostat files with Omni"
-```
-
-Second, tell git what the `omni` merge driver does:
+If that prints nothing, set it up again:
 
 ```bash
 git config merge.omni.name "Omni semantic merge"
 git config merge.omni.driver "omni merge --base %O --local %A --remote %B --out %A"
 ```
 
-Git fills in `%O`, `%A` and `%B` with the base, your version and the other version.
+</details>
 
-**AI assistant** — or ask for all of this at once:
+### 2. Bring in the winter living room
 
-> Make Omni the git merge driver for the files in `thermostats`: add `thermostats/* merge=omni` to `.gitattributes`
-> and commit it, then configure the `omni` merge driver to run
-> `omni merge --base %O --local %A --remote %B --out %A`.
+Merge your housemate's `part-9-housemate` branch. Their living room is on version 1.0.0, in Celsius; yours is on
+1.0.1, in Fahrenheit.
 
-> The `.gitattributes` line is part of the repository, so it's shared with anyone who clones it. The `git config`
-> settings only apply to your copy, so everyone who wants to merge with Omni runs those two commands themselves.
+*Covered in: part 8.*
 
-### 6. Merge again
+> **Hint:** it's one `git merge` command. If Omni is your merge driver, there's nothing else to do.
+
+<details>
+<summary>Show me how</summary>
 
 ```bash
-git merge part-8-housemate --no-edit
+git merge part-9-housemate --no-edit
 ```
 
-This time there's no conflict:
+**AI assistant:**
+
+> Merge the `part-9-housemate` branch into this one with git.
+
+You should see:
 
 ```text
-Auto-merging thermostats/bedroom.yaml
+Auto-merging thermostats/living_room.json
 Merge made by the 'ort' strategy.
 ```
 
-Open `thermostats/bedroom.yaml`:
+</details>
 
-```yaml
-$schema: omni:local/thermostat_model?schema=1.0.1
-name: Bedroom
-schedule:
-  Monday:
-    06:30: 68
-    22:00: 59
-  Saturday:
-    09:00: 68
-    23:00: 59
+Open `thermostats/living_room.json`. It's still on version 1.0.1, in Fahrenheit, and it now has schedules for
+Tuesday to Friday as well, at 59 °F and 68 °F. Your housemate wrote them as 15 °C and 20 °C, for version 1.0.0, and
+Omni converted them on the way in. Your housemate's Sunday tweak from part 7 (77 °F) is still there too.
+
+> Omni lists the days in alphabetical order (Friday, Monday, Sunday, ...). The order doesn't change what the
+> settings mean.
+
+Without Omni, this merge would have gone quietly wrong. Your housemate only *added* lines, so git would have merged
+them without complaint, putting their Celsius temperatures into your Fahrenheit file: a living room heated to 15 °F
+and 20 °F, well below freezing. Only validation would have caught it.
+
+### 3. Check everything follows the rules
+
+*Covered in: part 2.*
+
+<details>
+<summary>Show me how</summary>
+
+```bash
+omni validate
 ```
 
-Both changes are there. The bedroom is on your housemate's new firmware, in Fahrenheit, **and** the heating comes
-on at 06:30 on Mondays. Look at the temperature: `68`. Omni brought your change across the version change,
-converting your 20 °C to 68 °F on the way.
+**AI assistant:**
 
-That's what makes this a *semantic* merge. Git saw two sets of edited lines. Omni saw two changes in meaning, a new
-time and a change of units, and because the thermostat model records exactly how to translate a file between
-versions, it could apply your change in your housemate's units.
+> Validate the whole Omni package.
 
-Validate the package: **6 passed**.
+You should see **6 passed**.
 
-### When Omni can't decide
+</details>
 
-Sometimes two people really do want different things: you set Monday at 07:00 to 20 °C, and your housemate sets the
-same time to 25 °C. No tool can know which of you is right. Omni reports:
+### 4. What's changed since autumn?
 
-```text
-Failed to automatically resolve merge conflicts
+Your house view from part 7, `generated/house.json`, shows the house before winter. Compose a new house view to
+`generated/house-winter.json`, then compare the two, showing only changes in meaning.
+
+*Covered in: parts 6 and 7.*
+
+<details>
+<summary>Show me how</summary>
+
+```bash
+omni compose house.json --out generated/house-winter.json
+omni diff --no-schematic generated/house.json generated/house-winter.json
 ```
 
-and git marks the file as conflicted, for the two of you to sort out. Omni only merges automatically when the
-changes can be combined without anyone losing what they asked for.
+**AI assistant:**
+
+> Compose `house.json` to `generated/house-winter.json`. Then use Omni to compare `generated/house.json` with
+> `generated/house-winter.json`, and just show me what changed in meaning.
+
+</details>
+
+You should find two changes in meaning:
+
+- **Living Room:** Tuesday to Friday have been added (Omni marks whole new sections with `^`). That's your
+  housemate's winter schedule.
+- **Bedroom:** Monday's heating comes on at 06:30 instead of 07:00. That's your change from part 8.
+
+Look at the temperatures: the house view shows them in Celsius, even though the bedroom and living room files are
+both in Fahrenheit. The house view asks for every room at version 1.0.0, so Omni converts them on the way in.
+
+### 5. A winter view for your cousin
+
+Make a copy of the winter house view in Fahrenheit, as YAML, at `generated/house-winter-fahrenheit.yaml`. When
+you're done, make sure `house.json` still asks for every room at version 1.0.0.
+
+*Covered in: part 6, steps 4 and 5.*
+
+> **Hint:** which version of the thermostat is in Fahrenheit?
+
+<details>
+<summary>Show me how</summary>
+
+Change every `?at=1.0.0` in `house.json` to `?at=1.0.1`, then:
+
+```bash
+omni compose house.json --out generated/house-winter-fahrenheit.yaml
+```
+
+Then change `house.json` back to `?at=1.0.0`.
+
+**AI assistant:**
+
+> Compose `house.json` with every room at version 1.0.1, as YAML, and save it to
+> `generated/house-winter-fahrenheit.yaml`. Leave `house.json` as it is.
+
+</details>
+
+The bedroom's Monday should read `06:30: 68`.
 
 ## Checkpoint
 
-Validate the package. You should see **6 passed**.
-
-`thermostats/bedroom.yaml` should be on version 1.0.1, with Monday at `06:30: 68` and `22:00: 59`.
-
-## What you learned
-
-- **Merging** combines two sets of changes to the same file, using three versions: the **base**, the **local** and
-  the **remote**.
-- An ordinary merge works line by line. A change of version rewrites almost every line, so it conflicts with nearly
-  any other change, and resolving it by hand means translating between versions yourself.
-- **`omni merge`** merges by meaning. It can combine a change to the settings with a change of version, carrying
-  your change into the new version, units and all.
-- A **merge driver** makes git use Omni automatically for the files you choose.
-- When two changes really do clash, Omni leaves the decision to you.
-
-## Next
-
-Your work is already committed. Move on to part 9, the last part:
+Validate the package one last time: **6 passed**. Then save your work:
 
 ```bash
-git switch part-9
+git add -A
+git commit -m "Ready for winter"
 ```
 
-Not sure you got it right? Compare with the solution: `git diff part-8-solution`.
+Compare with the solution if you like: `git diff part-9-solution`.
+
+## What you've learned
+
+Congratulations, you've finished the tutorial! Here's everything you used along the way:
+
+| Idea | What it's for | Part |
+|------|---------------|------|
+| **Package** and **catalog** | Telling Omni which files to look after | 1 |
+| **Schema** and **validation** | Describing what a correct file looks like, and catching mistakes | 2 |
+| **Model** and **versions** | Rules that can change over time, with every version on record | 3 |
+| **Migrations** | Recording each change to the rules, and how to carry files across it | 4 |
+| **Versioning by migratability** | PATCH, MINOR or MAJOR, depending on whether files can move forward and back | 4 |
+| **Migrating** | Moving files between versions, forwards or back | 5 |
+| **References** and **composing** | Building one consistent view from many files, in any version, units or format | 6 |
+| **Semantic diff** | Seeing what really changed, separate from how it's written | 7 |
+| **Semantic merge** | Combining people's changes, even across versions | 8, 9 |
+
+The big idea running through all of it: because a model records exactly how its rules change, Omni can move
+settings between versions **without changing what they mean**. Changing the units of every setting doesn't have to
+break anything, and files on different versions can still be compared, combined and merged.
+
+## Where next?
+
+- Run `omni example` in an empty folder to get Omni's own example package to explore.
+- Try Omni on your own settings files: `omni init`, then `omni track` them.
+- Find out more at [omni-clm.com](https://omni-clm.com/).
