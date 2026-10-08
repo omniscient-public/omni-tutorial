@@ -1,228 +1,170 @@
-# Part 3 — Describing a thermostat properly
+# Part 4 — A firmware update
 
 > New here? Start with the welcome page on the `main` branch to get set up.
 
 ## The story
 
-All four thermostats now follow the rules, and Omni catches mistakes. But a letter has arrived from the thermostat
-manufacturer: **firmware updates are coming**. Each update will change what a thermostat's settings file looks
-like.
+The thermostat manufacturer has been bought by an American company, and it has announced a firmware update,
+version **1.0.1**: from now on, thermostats work in **Fahrenheit** instead of Celsius.
 
-A schema can only describe one set of rules. Once updates start, some thermostats will be on the old rules and some
-on the new, and we'll need to know which is which, and how to get from one to the other.
+Ordinarily, that would be bad news. Changing the units a setting is measured in is what software people call a
+**breaking change**: every number in every existing settings file suddenly means something different. A bedroom set
+to `20` would go from a comfortable 20 °C to a freezing 20 °F. Every file would have to be fixed by hand, and old and
+new files couldn't be mixed.
 
-So before the updates arrive, you'll turn the schema into a **model**: the thermostat's rules, plus a version
-number, plus (from part 4) a history of every change.
+In this part you'll record the update in the thermostat model as a **migration**, and see that with Omni, it breaks
+nothing. Your thermostats don't change yet: they stay on version 1.0.0 until part 5.
 
 ## New ideas
 
-- **Model** — the rules for a kind of settings file, *and* how those rules change from version to version. A model
-  is made of:
-  - a **base schema** — the rules as they were at the start (the schema you already have),
-  - a **base version** — the version number of those starting rules, and
-  - a list of **migrations** — the changes made since. It's empty for now; you'll fill it in part 4.
-- **Version** — a number like `1.0.0` that identifies one set of rules. Every settings file says which version of
-  the model it follows.
-- **Generating a schema** — asking the model for the plain rules of a particular version.
+- **Migration** — one update to a model: the version it leads `to`, a `description`, and a list of `steps`.
+  Migrations are listed oldest first, and each one starts from the version before it.
+- **Step** — one change within a migration. A step has:
+  - a `functionName`: which kind of change it is (Omni calls these **migrators**),
+  - a `scope`: where in the file the change happens,
+  - `args`: the details of the change, and
+  - a `description`, for people reading the model.
+- **A step changes the rules *and* the settings.** Each step describes how to change the rules (the schema) *and*
+  how to change a settings file to match. That's what will let Omni update your thermostats in part 5.
+- **Meaning is kept.** Because the model records exactly how to translate a file from one version to the next,
+  "heat the bedroom to 20 °C at 7:00" in version 1.0.0 and "heat the bedroom to 68 °F at 7:00" in version 1.0.1 are
+  the *same setting*, written two ways. Omni can move a file between them, in either direction, without changing
+  what it means.
+- **Version numbers** have three parts: `MAJOR.MINOR.PATCH`. Usually the MAJOR number goes up for any change that
+  would break existing files. In Omni, files don't have to break: they can be moved. So which part goes up depends
+  on one question: *can a thermostat file always be moved to the new version, and back again?*
+
+  | Bump | When | Example |
+  |------|------|---------|
+  | **PATCH** (`1.0.0` → `1.0.1`) | Every file can always move forward **and** back, with nothing lost. | renaming a setting |
+  | **MINOR** (`1.0.0` → `1.1.0`) | Every file can always move forward, but moving back might lose something. | adding a new setting with a default value: going back would lose it |
+  | **MAJOR** (`1.0.0` → `2.0.0`) | Some files might not be able to move forward at all. | removing a room from the allowed list: that room's thermostat can't follow the new rules |
+
+  This isn't about how *big* a change feels. It's about whether files can move safely between versions.
 
 ## Steps
 
-### 1. Create the model
+### 1. Add the migration
 
-Create a new file, `models/thermostat.model.json`, with this content:
+Add this migration to the `migrations` list in `models/thermostat.model.json`, between the `[` and `]`:
 
 ```json
-{
-  "$schema": "https://schemas.omni-clm.com/model/v1/schema",
-  "name": "Thermostat",
-  "description": "The settings for one room's thermostat.",
-  "baseVersion": "1.0.0",
-  "baseSchema": PASTE THE SCHEMA HERE,
-  "migrations": []
-}
+    {
+      "to": "1.0.1",
+      "description": "Temperatures are now in Fahrenheit instead of Celsius.",
+      "steps": [
+        {
+          "description": "Convert every temperature from Celsius to Fahrenheit.",
+          "functionName": "scale",
+          "scope": "/schedule/#.*/#.*",
+          "args": {
+            "gain": 1.8,
+            "offset": 32
+          }
+        }
+      ]
+    }
 ```
-
-Then replace `PASTE THE SCHEMA HERE` with the whole of `schemas/thermostat.schema.json`, from its opening `{` to its
-closing `}`.
-
-- The first `$schema` line tells Omni this file is a model.
-- `baseVersion` says the rules in `baseSchema` are version `1.0.0`.
-- `migrations` is empty: nothing has changed yet.
 
 **AI assistant** — or ask:
 
-> Turn `schemas/thermostat.schema.json` into an Omni model at `models/thermostat.model.json`, named Thermostat,
-> with base version 1.0.0 and no migrations.
+> Add a migration to the thermostat model for version 1.0.1 that converts every temperature in `schedule` from
+> Celsius to Fahrenheit.
 
-### 2. Track the model, with a nickname
+The `scale` migrator converts numbers: it multiplies by `gain`, then adds `offset`. Fahrenheit is Celsius × 1.8 + 32,
+so 20 °C becomes 68 °F.
 
-Track the model alongside the schema, and give it the alias `thermostat_model`. For now the old schema stays
-exactly where it is, and the thermostats keep using it through its own alias, `thermostat_schema`.
+The **scope** says where the temperatures are: three levels down, inside `schedule`, then a day, then a time. Read
+it one part at a time:
+
+| Part of the scope | Means |
+|-------------------|-------|
+| `/schedule` | go into `schedule` |
+| `/#.*` | then into **every** day. `#` marks a pattern, and `.*` matches anything |
+| `/#.*` | then into **every** time, and convert the temperature there |
+
+So one step converts every temperature on every day.
+
+### 2. See how the rules changed
+
+Generate the schema for version 1.0.1, and compare it with the schema for 1.0.0 that you generated in part 3.
 
 **Web app**
 
-> 🚧 TODO(web): track `models/thermostat.model.json` and give it the alias `thermostat_model`.
+> 🚧 TODO(web): generate the schema for version 1.0.1 of the `thermostat_model` model to
+> `generated/thermostat-1.0.1.schema.json`, then compare it with `generated/thermostat-1.0.0.schema.json`.
 
 **AI assistant**
 
-> Track `models/thermostat.model.json` in Omni with the alias `thermostat_model`.
+> Generate the schema for version 1.0.1 of the `thermostat_model` model to `generated/thermostat-1.0.1.schema.json`, then
+> compare it with `generated/thermostat-1.0.0.schema.json`.
 
 **Command line**
 
 ```bash
-omni track models/thermostat.model.json
+omni generate omni:local/thermostat_model --schema 1.0.1 --out generated/thermostat-1.0.1.schema.json
+omni diff generated/thermostat-1.0.0.schema.json generated/thermostat-1.0.1.schema.json
 ```
 
-Then add the alias by editing `omni.yaml`, as you did for the schema in part 2:
-
-```yaml
-  models/thermostat.model.json:
-    aliases:
-      - thermostat_model
-    type: model
-```
-
-Run `omni list` (or ask your assistant to list the package). Omni recognises the new file as a **model**, so there's
-now a **Models** section as well as **Configs** and **Schemas**.
-
-### 3. Check that the model's rules are the same as the schema's
-
-Before switching anything over, make sure that version 1.0.0 of the model really is the same set of rules as the
-schema you've been using. A model can produce the plain schema for any of its versions, so first ask it for
-version 1.0.0.
-
-**Web app**
-
-> 🚧 TODO(web): generate the schema for version 1.0.0 of `models/thermostat.model.json`, saving it to
-> `generated/thermostat-1.0.0.schema.json`.
-
-**AI assistant**
-
-> Generate the schema for version 1.0.0 of `models/thermostat.model.json` and save it to
-> `generated/thermostat-1.0.0.schema.json`.
-
-**Command line**
-
-```bash
-omni generate models/thermostat.model.json --schema 1.0.0 --out generated/thermostat-1.0.0.schema.json
-```
-
-Now compare the generated schema with the original. Omni's `diff` compares what two files *mean* rather than just
-their text. You'll learn more about it in part 7.
-
-**Web app**
-
-> 🚧 TODO(web): compare `schemas/thermostat.schema.json` with `generated/thermostat-1.0.0.schema.json`.
-
-**AI assistant**
-
-> Use Omni to compare `schemas/thermostat.schema.json` with `generated/thermostat-1.0.0.schema.json`.
-
-**Command line**
-
-```bash
-omni diff schemas/thermostat.schema.json generated/thermostat-1.0.0.schema.json
-```
-
-You should see:
+Look closely. You didn't write any new limits, but they've changed:
 
 ```text
-schematic changes
-No changes
+-          "minimum": 5,
++          "minimum": 41,
 
-semantic changes
-No changes
+-          "maximum": 30,
++          "maximum": 86,
 ```
 
-The two are identical. Switching the thermostats over to the model won't change their rules at all.
+The `scale` step converted the **rules** as well as the temperatures: 5–30 °C is 41–86 °F, so a thermostat still
+can't be set to freeze or cook a room.
 
-### 4. Switch the thermostats over to the model
+### 3. Which version number?
 
-The thermostats point at `omni:local/thermostat_schema`. To switch them over, point them at the model's alias,
-`thermostat_model`, instead.
+Every temperature can be converted to Fahrenheit and back again exactly, and the limits are converted too, so a
+file that follows the rules before the change still follows them after it, in either direction. Forward and back,
+with nothing lost: a **PATCH** bump, `1.0.0` → `1.0.1`.
 
-A model can have many versions, so a thermostat also has to say which version it follows. Add `?schema=1.0.0` to the
-end. In each of the four thermostat files, change the `$schema` line to:
+## What just happened?
 
-```yaml
-$schema: omni:local/thermostat_model?schema=1.0.0
-```
+| | Usually | In Omni |
+|-|---------|---------|
+| Switching to Fahrenheit | **MAJOR**: every number in every file changes meaning, and every file breaks | **PATCH**: the migration converts every temperature, and the limits, forward and back |
 
-```json
-  "$schema": "omni:local/thermostat_model?schema=1.0.0",
-```
-
-Read it as: "follow the rules of version 1.0.0 of the file nicknamed `thermostat_model`".
-
-**AI assistant** — or ask:
-
-> Make every thermostat file follow version 1.0.0 of the `thermostat_model` model instead of the
-> `thermostat_schema` schema.
-
-Validate the package. You should see **6 passed**, with every thermostat now checked against the model:
-
-```text
-✓ thermostats/bedroom.yaml  (schema: models/thermostat.model.json?schema=1.0.0)
-```
-
-Try a version that doesn't exist, such as `?schema=1.2.0`, and validate. Omni tells you which versions there are:
-
-```text
-Target version not present: 1.2.0, available versions: 1.0.0
-```
-
-Put it back to `1.0.0`.
-
-### 5. Retire the old schema
-
-Nothing uses the old schema any more, and the model holds the same rules. Stop tracking it and delete it.
-
-**Web app**
-
-> 🚧 TODO(web): untrack and delete `schemas/thermostat.schema.json`.
-
-**AI assistant**
-
-> Untrack `schemas/thermostat.schema.json` in Omni and delete it.
-
-**Command line**
-
-```bash
-omni untrack schemas/thermostat.schema.json
-git rm schemas/thermostat.schema.json
-```
+A change that would normally break every thermostat file has become a safe, reversible update. That's the key idea
+of an Omni model: the rules can change shape, but because every migration says how to carry a file across, **what
+the settings mean is preserved** from one version to the next.
 
 ## Checkpoint
 
-Validate the whole package. You should see **5 passed**: the model and the four thermostats, each one checked
-against version 1.0.0:
+Validate the whole package. You should still see **5 passed**.
 
-```text
-✓ models/thermostat.model.json
-✓ thermostats/bathroom.json      (schema: models/thermostat.model.json?schema=1.0.0)
-✓ thermostats/bedroom.yaml       (schema: models/thermostat.model.json?schema=1.0.0)
-✓ thermostats/kitchen.yaml       (schema: models/thermostat.model.json?schema=1.0.0)
-✓ thermostats/living_room.json   (schema: models/thermostat.model.json?schema=1.0.0)
-```
+The model now has two versions, 1.0.0 and 1.0.1. Your thermostats all still say `?schema=1.0.0`, so they're still
+checked against the original rules, and they still pass. Adding a version to a model never breaks the files that
+use an older one.
 
 ## What you learned
 
-- A **model** is a base schema, a base version and a list of migrations: the rules, and how they change.
-- Settings files say which **version** of a model they follow, with `?schema=<version>`.
-- Omni can **generate** the plain schema for any version of a model, and **diff** can confirm that two sets of
-  rules are the same.
-- Switching to the model changed nothing about the rules. You checked that before switching, and switched before
-  deleting anything. The thermostats follow exactly the same rules as before, but now those rules have a version
-  number, ready for the updates to come.
+- A **migration** records one update to a model. Its **steps** say what changes, using **migrators** such as
+  `scale`.
+- A step's **scope** says where it applies, and `#.*` matches every key at that level.
+- Every step changes the **rules** and says how to change the **settings** to match. `scale` even converts the
+  limits for you.
+- A change that would normally **break** every file, such as changing units, becomes a safe, reversible update,
+  because the migration carries each file across with its **meaning preserved**.
+- **Version numbers** say how safely files can move between versions: PATCH if they can always go forward and
+  back with nothing lost, MINOR if they can always go forward, MAJOR if some might not be able to move forward.
 
 ## Next
 
-Save your work, then move on to part 4:
+Your thermostats are still on 1.0.0. In part 5 one of them gets the update.
+
+Save your work, then move on to part 5:
 
 ```bash
 git add -A
-git commit -m "Finish part 3"
-git switch part-4
+git commit -m "Finish part 4"
+git switch part-5
 ```
 
-Not sure you got it right? Compare with the solution: `git diff part-3-solution`.
+Not sure you got it right? Compare with the solution: `git diff part-4-solution`.
