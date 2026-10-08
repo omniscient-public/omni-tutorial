@@ -52,5 +52,21 @@
       }
     }
   },
-  "migrations": []
+  "migrations": [
+    {
+      "to": "1.0.1",
+      "description": "Temperatures are now in Fahrenheit instead of Celsius.",
+      "steps": [
+        {
+          "description": "Convert every temperature from Celsius to Fahrenheit.",
+          "functionName": "scale",
+          "scope": "/schedule/#.*/#.*",
+          "args": {
+            "gain": 1.8,
+            "offset": 32
+          }
+        }
+      ]
+    }
+  ]
 }
