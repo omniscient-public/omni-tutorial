@@ -1,15 +1,15 @@
 {
-  "$schema": "omni:local/thermostat_model?schema=1.0.0",
+  "$schema": "omni:local/thermostat_model?schema=1.0.1",
   "name": "Living Room",
   "schedule": {
     "Monday": {
-      "07:00": 15,
-      "18:00": 20,
-      "23:00": 15
+      "07:00": 59,
+      "18:00": 68,
+      "23:00": 59
     },
     "Sunday": {
-      "09:00": 20,
-      "23:00": 15
+      "09:00": 68,
+      "23:00": 59
     }
   }
 }
