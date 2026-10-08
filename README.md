@@ -1,179 +1,228 @@
-# Part 2 — Catching mistakes
+# Part 3 — Describing a thermostat properly
 
 > New here? Start with the welcome page on the `main` branch to get set up.
 
 ## The story
 
-At the end of part 1, Omni said all four thermostat files were fine. They aren't:
+All four thermostats now follow the rules, and Omni catches mistakes. But a letter has arrived from the thermostat
+manufacturer: **firmware updates are coming**. Each update will change what a thermostat's settings file looks
+like.
 
-- the bedroom changes temperature at `25:00`, a time that doesn't exist,
-- the kitchen has a schedule for `Funday`, and
-- the living room heats up to `200` °C on Sunday mornings. Someone meant to type `20`.
+A schema can only describe one set of rules. Once updates start, some thermostats will be on the old rules and some
+on the new, and we'll need to know which is which, and how to get from one to the other.
 
-Omni missed these because nobody had told it what a correct thermostat file looks like. In this part you give it
-the rules, and let it find the mistakes for you.
+So before the updates arrive, you'll turn the schema into a **model**: the thermostat's rules, plus a version
+number, plus (from part 4) a history of every change.
 
 ## New ideas
 
-- **Schema** — a file that describes what a correct settings file looks like: which settings it must have, and
-  which values are allowed. Omni uses the [JSON Schema](https://json-schema.org/) standard for this.
-- **`$schema`** — a line at the top of a settings file saying which schema it should follow.
-- **Validation** — checking a file against its schema. A file that follows every rule is **valid**.
-
-## The rules for a thermostat
-
-A schema has been written for you: `schemas/thermostat.schema.json`. You don't need to understand every line of
-it, but here's what it says, in plain words:
-
-| Rule | In the schema |
-|------|---------------|
-| A thermostat file has a `name` and a `schedule`, and nothing else. | `required` and `"additionalProperties": false` |
-| The `name` is one of Bedroom, Kitchen, Living Room or Bathroom. | `enum` under `name` |
-| The `schedule` is a list of days, and each day is Monday to Sunday. | `propertyNames` under `schedule` |
-| Each day lists at least one time. | `minProperties` |
-| Times are on the 24-hour clock, `00:00` to `23:59`. | `pattern` |
-| Temperatures are numbers from 5 to 30 (°C). | `minimum` and `maximum` |
-
-The rule about temperatures is set to sensible limits for a home: no thermostat should ever let a room freeze or
-cook.
+- **Model** — the rules for a kind of settings file, *and* how those rules change from version to version. A model
+  is made of:
+  - a **base schema** — the rules as they were at the start (the schema you already have),
+  - a **base version** — the version number of those starting rules, and
+  - a list of **migrations** — the changes made since. It's empty for now; you'll fill it in part 4.
+- **Version** — a number like `1.0.0` that identifies one set of rules. Every settings file says which version of
+  the model it follows.
+- **Generating a schema** — asking the model for the plain rules of a particular version.
 
 ## Steps
 
-### 1. Track the schema, with a nickname
+### 1. Create the model
 
-Omni needs to track the schema, just like the thermostats. Give it the alias `thermostat_schema` so the thermostat
-files can refer to it easily.
-
-**Web app**
-
-> 🚧 TODO(web): track `schemas/thermostat.schema.json` and give it the alias `thermostat_schema`.
-
-**AI assistant**
-
-> Track `schemas/thermostat.schema.json` in Omni with the alias `thermostat_schema`.
-
-**Command line**
-
-```bash
-omni track schemas/thermostat.schema.json
-```
-
-Then add the alias by editing `omni.yaml`, as you did in part 1:
-
-```yaml
-  schemas/thermostat.schema.json:
-    aliases:
-      - thermostat_schema
-    type: schema
-```
-
-Run `omni list` (or ask your assistant to list the package). There's now a **Schemas** section as well as
-**Configs**.
-
-### 2. Tell each thermostat which rules to follow
-
-Add a `$schema` line to the **top** of each thermostat file. `omni:local/thermostat_schema` means "the file in this
-package with the alias `thermostat_schema`". YAML and JSON write it slightly differently:
-
-`thermostats/bedroom.yaml` and `thermostats/kitchen.yaml`:
-
-```yaml
-$schema: omni:local/thermostat_schema
-name: Bedroom
-...
-```
-
-`thermostats/living_room.json` and `thermostats/bathroom.json`:
+Create a new file, `models/thermostat.model.json`, with this content:
 
 ```json
 {
-  "$schema": "omni:local/thermostat_schema",
-  "name": "Bathroom",
-  ...
+  "$schema": "https://schemas.omni-clm.com/model/v1/schema",
+  "name": "Thermostat",
+  "description": "The settings for one room's thermostat.",
+  "baseVersion": "1.0.0",
+  "baseSchema": PASTE THE SCHEMA HERE,
+  "migrations": []
 }
 ```
 
-**AI assistant** — you can ask instead:
+Then replace `PASTE THE SCHEMA HERE` with the whole of `schemas/thermostat.schema.json`, from its opening `{` to its
+closing `}`.
 
-> Make every thermostat file in this Omni package follow the schema with the alias `thermostat_schema`.
+- The first `$schema` line tells Omni this file is a model.
+- `baseVersion` says the rules in `baseSchema` are version `1.0.0`.
+- `migrations` is empty: nothing has changed yet.
 
-### 3. Find the mistakes
+**AI assistant** — or ask:
+
+> Turn `schemas/thermostat.schema.json` into an Omni model at `models/thermostat.model.json`, named Thermostat,
+> with base version 1.0.0 and no migrations.
+
+### 2. Track the model, with a nickname
+
+Track the model alongside the schema, and give it the alias `thermostat_model`. For now the old schema stays
+exactly where it is, and the thermostats keep using it through its own alias, `thermostat_schema`.
 
 **Web app**
 
-> 🚧 TODO(web): validate the package.
+> 🚧 TODO(web): track `models/thermostat.model.json` and give it the alias `thermostat_model`.
 
 **AI assistant**
 
-> Validate the whole Omni package and tell me what's wrong.
+> Track `models/thermostat.model.json` in Omni with the alias `thermostat_model`.
 
 **Command line**
 
 ```bash
-omni validate
+omni track models/thermostat.model.json
 ```
 
-This time you should see **3 failed** and **2 passed**: the schema itself and the bathroom are fine, and the other
-three thermostats each have a problem. Omni explains each one:
+Then add the alias by editing `omni.yaml`, as you did for the schema in part 2:
+
+```yaml
+  models/thermostat.model.json:
+    aliases:
+      - thermostat_model
+    type: model
+```
+
+Run `omni list` (or ask your assistant to list the package). Omni recognises the new file as a **model**, so there's
+now a **Models** section as well as **Configs** and **Schemas**.
+
+### 3. Check that the model's rules are the same as the schema's
+
+Before switching anything over, make sure that version 1.0.0 of the model really is the same set of rules as the
+schema you've been using. A model can produce the plain schema for any of its versions, so first ask it for
+version 1.0.0.
+
+**Web app**
+
+> 🚧 TODO(web): generate the schema for version 1.0.0 of `models/thermostat.model.json`, saving it to
+> `generated/thermostat-1.0.0.schema.json`.
+
+**AI assistant**
+
+> Generate the schema for version 1.0.0 of `models/thermostat.model.json` and save it to
+> `generated/thermostat-1.0.0.schema.json`.
+
+**Command line**
+
+```bash
+omni generate models/thermostat.model.json --schema 1.0.0 --out generated/thermostat-1.0.0.schema.json
+```
+
+Now compare the generated schema with the original. Omni's `diff` compares what two files *mean* rather than just
+their text. You'll learn more about it in part 7.
+
+**Web app**
+
+> 🚧 TODO(web): compare `schemas/thermostat.schema.json` with `generated/thermostat-1.0.0.schema.json`.
+
+**AI assistant**
+
+> Use Omni to compare `schemas/thermostat.schema.json` with `generated/thermostat-1.0.0.schema.json`.
+
+**Command line**
+
+```bash
+omni diff schemas/thermostat.schema.json generated/thermostat-1.0.0.schema.json
+```
+
+You should see:
 
 ```text
-FAIL thermostats/bedroom.yaml
-PROPERTYNAMES property name '25:00' is invalid
+schematic changes
+No changes
 
-FAIL thermostats/kitchen.yaml
-PROPERTYNAMES property name 'Funday' is invalid
-
-FAIL thermostats/living_room.json
-MAXIMUM must be <= 30
-> 11 |       "09:00": 200,
+semantic changes
+No changes
 ```
 
-> **Tip:** for a bad *value*, such as the `200`, Omni points at the exact line. For a bad *name*, such as `Funday`,
-> it currently points at the top of the file, so read the message to see what to look for.
+The two are identical. Switching the thermostats over to the model won't change their rules at all.
 
-### 4. Fix them
+### 4. Switch the thermostats over to the model
 
-Edit the three files:
+The thermostats point at `omni:local/thermostat_schema`. To switch them over, point them at the model's alias,
+`thermostat_model`, instead.
 
-- **Bedroom:** change `"25:00"` to `"23:00"`.
-- **Kitchen:** change `Funday` to `Sunday`.
-- **Living Room:** change `200` to `20`.
+A model can have many versions, so a thermostat also has to say which version it follows. Add `?schema=1.0.0` to the
+end. In each of the four thermostat files, change the `$schema` line to:
 
-Or ask your assistant:
+```yaml
+$schema: omni:local/thermostat_model?schema=1.0.0
+```
 
-> Fix the validation errors in the thermostat files: the bedroom's 25:00 should be 23:00, the kitchen's Funday
-> should be Sunday, and the living room's 200 should be 20.
+```json
+  "$schema": "omni:local/thermostat_model?schema=1.0.0",
+```
+
+Read it as: "follow the rules of version 1.0.0 of the file nicknamed `thermostat_model`".
+
+**AI assistant** — or ask:
+
+> Make every thermostat file follow version 1.0.0 of the `thermostat_model` model instead of the
+> `thermostat_schema` schema.
+
+Validate the package. You should see **6 passed**, with every thermostat now checked against the model:
+
+```text
+✓ thermostats/bedroom.yaml  (schema: models/thermostat.model.json?schema=1.0.0)
+```
+
+Try a version that doesn't exist, such as `?schema=1.2.0`, and validate. Omni tells you which versions there are:
+
+```text
+Target version not present: 1.2.0, available versions: 1.0.0
+```
+
+Put it back to `1.0.0`.
+
+### 5. Retire the old schema
+
+Nothing uses the old schema any more, and the model holds the same rules. Stop tracking it and delete it.
+
+**Web app**
+
+> 🚧 TODO(web): untrack and delete `schemas/thermostat.schema.json`.
+
+**AI assistant**
+
+> Untrack `schemas/thermostat.schema.json` in Omni and delete it.
+
+**Command line**
+
+```bash
+omni untrack schemas/thermostat.schema.json
+git rm schemas/thermostat.schema.json
+```
 
 ## Checkpoint
 
-Validate the package again. You should see **5 passed**.
+Validate the whole package. You should see **5 passed**: the model and the four thermostats, each one checked
+against version 1.0.0:
 
-### Try it yourself
-
-Break a rule on purpose and see what Omni says. For example, in `thermostats/bathroom.json`:
-
-- set a temperature to `35`,
-- add a schedule for `"Someday"`, or
-- add a new setting such as `"colour": "blue"`.
-
-Validate, read the message, then put it back.
+```text
+✓ models/thermostat.model.json
+✓ thermostats/bathroom.json      (schema: models/thermostat.model.json?schema=1.0.0)
+✓ thermostats/bedroom.yaml       (schema: models/thermostat.model.json?schema=1.0.0)
+✓ thermostats/kitchen.yaml       (schema: models/thermostat.model.json?schema=1.0.0)
+✓ thermostats/living_room.json   (schema: models/thermostat.model.json?schema=1.0.0)
+```
 
 ## What you learned
 
-- A **schema** describes what a correct settings file looks like.
-- Omni can track schemas, and give them **aliases**, just like configs.
-- A **`$schema`** line connects a settings file to its rules. `omni:local/<alias>` refers to another file in the
-  same package.
-- **Validation** finds mistakes and explains them — but only once the rules exist.
+- A **model** is a base schema, a base version and a list of migrations: the rules, and how they change.
+- Settings files say which **version** of a model they follow, with `?schema=<version>`.
+- Omni can **generate** the plain schema for any version of a model, and **diff** can confirm that two sets of
+  rules are the same.
+- Switching to the model changed nothing about the rules. You checked that before switching, and switched before
+  deleting anything. The thermostats follow exactly the same rules as before, but now those rules have a version
+  number, ready for the updates to come.
 
 ## Next
 
-Save your work, then move on to part 3:
+Save your work, then move on to part 4:
 
 ```bash
 git add -A
-git commit -m "Finish part 2"
-git switch part-3
+git commit -m "Finish part 3"
+git switch part-4
 ```
 
-Not sure you got it right? Compare with the solution: `git diff part-2-solution`.
+Not sure you got it right? Compare with the solution: `git diff part-3-solution`.
