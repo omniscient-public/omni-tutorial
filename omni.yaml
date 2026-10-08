@@ -1,5 +1,7 @@
 catalogVersion: 1
 targets:
+  house.json:
+    type: config
   models/thermostat.model.json:
     aliases:
       - thermostat_model

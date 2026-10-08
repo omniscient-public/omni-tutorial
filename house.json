@@ -1,0 +1,6 @@
+{
+  "bedroom": "omni:local/bedroom?at=1.0.0",
+  "kitchen": "omni:local/kitchen?at=1.0.0",
+  "living_room": "omni:local/living_room?at=1.0.0",
+  "bathroom": "omni:local/bathroom?at=1.0.0"
+}
