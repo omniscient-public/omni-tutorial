@@ -1,0 +1,18 @@
+catalogVersion: 1
+targets:
+  thermostats/bathroom.json:
+    aliases:
+      - bathroom
+    type: config
+  thermostats/bedroom.yaml:
+    aliases:
+      - bedroom
+    type: config
+  thermostats/kitchen.yaml:
+    aliases:
+      - kitchen
+    type: config
+  thermostats/living_room.json:
+    aliases:
+      - living_room
+    type: config
