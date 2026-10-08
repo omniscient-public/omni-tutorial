@@ -1,0 +1,8 @@
+name: Bedroom
+schedule:
+  Monday:
+    "07:00": 20
+    "22:00": 15
+  Saturday:
+    "09:00": 20
+    "25:00": 15

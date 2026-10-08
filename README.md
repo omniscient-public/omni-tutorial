@@ -1,117 +1,172 @@
-# Omni tutorial: the smart thermostat house
+# Part 1 — What have we got?
 
-Welcome! This hands-on tutorial teaches you **Omni** by using it to look after the heating in a house.
+> New here? Start with the welcome page on the `main` branch to get set up.
 
 ## The story
 
-You've just moved into a house with a smart thermostat in every room. Each thermostat has a small settings file
-saying what temperature the room should be at different times of the day.
+It's moving-in day. Every room has a smart thermostat, and each one has a settings file saying when the heating
+changes and what temperature it changes to. The files are in the `thermostats` folder:
 
-The thermostats were bought at different times from different brands, so their files don't all look the same: some
-are YAML and some are JSON. Some of them contain mistakes. Over the course of the tutorial the manufacturer
-releases firmware updates that change what the files must look like, and other people in the house start changing
-the settings too.
+| Room | File |
+|------|------|
+| Bedroom | `thermostats/bedroom.yaml` |
+| Kitchen | `thermostats/kitchen.yaml` |
+| Living Room | `thermostats/living_room.json` |
+| Bathroom | `thermostats/bathroom.json` |
 
-Omni helps you keep all of this organised, correct and consistent.
+Open a couple of them. They all say the same kind of thing — a room name, then for each day a list of times and
+temperatures (°C) — but they come from different brands, so they're written in two different formats: YAML and
+JSON. (To keep things short, each file only has a couple of days filled in.)
 
-## What is Omni?
+Right now they're just loose files. In this part you'll tell Omni about them.
 
-Omni manages **settings files** (also called configuration, or config, files). It can:
+## New ideas
 
-- keep track of which settings files you have,
-- check them for mistakes,
-- describe what a correct file looks like, and how that changes from version to version,
-- move files from one version to another — forwards and backwards,
-- combine many files into one,
-- show what really changed between two files, and
-- merge two people's changes to the same file.
+- **Package** — a folder that Omni looks after. You turn a folder into a package once, and Omni then works with
+  everything inside it.
+- **Catalog** — the list of files a package looks after. It lives in a file called `omni.yaml` at the top of the
+  package.
+- **Tracking** — adding a file to the catalog. Omni only works with files it is tracking.
+- **Config** — short for configuration: a settings file, like our thermostat files. (Later we'll meet other kinds of
+  file Omni can track.)
+- **Alias** — a nickname for a tracked file, such as `bedroom` instead of `thermostats/bedroom.yaml`. You'll use these
+  from part 3 onwards.
 
-You don't need to be a programmer to follow along. If you can read a list of days, times and temperatures, you can
-do this tutorial.
+## Steps
 
-## Three ways to use Omni
-
-Every step in the tutorial can be done in any of these three ways. Pick whichever suits you — or try more than one.
-
-| Way | Good for | What you need |
-|-----|----------|---------------|
-| **Web app** | Anyone; nothing to install | A GitHub account |
-| **AI assistant (MCP)** | Asking for things in plain English | An AI assistant that supports MCP, such as Claude |
-| **Command line (CLI)** | Developers who like a terminal | The `omni` command installed |
-
-## Getting set up
-
-### 1. Fork this repository
-
-Click **Fork** at the top of this page on GitHub. This gives you your own copy to work in.
-
-### 2. Connect your chosen way of working
+### 1. Turn the folder into a package
 
 **Web app**
 
-> 🚧 TODO(web): how to sign in to the Omni web app and open your fork.
+> 🚧 TODO(web): initialise a package at the top of the repository.
 
-**AI assistant (MCP)** and **Command line (CLI)**
+**AI assistant**
 
-1. Clone your fork and open the folder:
+> Make this folder an Omni package.
 
-   ```bash
-   git clone https://github.com/<your-username>/<your-fork>.git
-   ```
-
-2. Install the `omni` command.
-
-   > 🚧 TODO: installation instructions.
-
-   Check that it worked:
-
-   ```bash
-   omni --version
-   ```
-
-3. **AI assistant only:** connect Omni to your assistant. For Claude Code:
-
-   ```bash
-   claude mcp add omni -- omni mcp
-   ```
-
-   Other assistants: run `omni mcp --help` for their setup commands.
-
-## How the tutorial works
-
-The tutorial is split into **parts**. Each part lives on its own **branch** of this repository, and each one starts
-from where the previous part finished. The instructions for a part are in the `README.md` on its branch.
-
-| Part | Branch | What you'll learn |
-|------|--------|-------------------|
-| 1 | `part-1` | **What have we got?** Packages and tracking your files |
-| 2 | `part-2` | **Catching mistakes** Rules (schemas) and validation |
-| 3 | `part-3` | **Describing a thermostat properly** Models and versions |
-| 4 | `part-4` | **A firmware update** Migrations: how a model changes over time |
-| 5 | `part-5` | **Updating a device** Moving files between versions, forwards and back |
-| 6 | `part-6` | **One view of the whole house** References and composing |
-| 7 | `part-7` | **What changed?** Comparing files |
-| 8 | `part-8` | **Two people, one thermostat** Merging changes |
-| 9 | `part-9` | **Winter is coming** Putting it all together |
-
-To start a part, switch to its branch:
+**Command line** — from the top of the repository:
 
 ```bash
-git switch part-1
+omni init
 ```
 
-(In the web app, choose the branch from the branch selector.)
+A new file, `omni.yaml`, appears. Open it — the catalog is empty for now:
 
-### Stuck?
+```yaml
+catalogVersion: 1
+```
 
-Every part has a matching `part-N-solution` branch showing what things should look like at the end. To compare your
-work with it:
+### 2. Track the four thermostats
+
+**Web app**
+
+> 🚧 TODO(web): track each file in `thermostats`.
+
+**AI assistant**
+
+> Track the four thermostat files in the `thermostats` folder.
+
+**Command line**
 
 ```bash
-git diff part-1-solution
+omni track thermostats/bedroom.yaml
+omni track thermostats/kitchen.yaml
+omni track thermostats/living_room.json
+omni track thermostats/bathroom.json
 ```
 
-Because each part starts fresh from the previous part's solution, you can always move on — even if your attempt
-didn't quite work out.
+Open `omni.yaml` again. Each file is now listed, and Omni has worked out that each one is a `config`.
 
-When you're ready, switch to `part-1` to begin.
+### 3. See what Omni is tracking
+
+**Web app**
+
+> 🚧 TODO(web): view the package's tracked files.
+
+**AI assistant**
+
+> List the files this Omni package is tracking.
+
+**Command line**
+
+```bash
+omni list
+```
+
+You should see all four thermostats listed under **Configs**.
+
+### 4. Give each thermostat a nickname
+
+Typing `thermostats/living_room.json` gets tiresome. Give each file an alias, the name of its room.
+
+**AI assistant**
+
+> In the Omni catalog, give each thermostat an alias that is its file name without the extension — for example
+> `bedroom`.
+
+**Web app and command line** — edit `omni.yaml` so it looks like this:
+
+```yaml
+catalogVersion: 1
+targets:
+  thermostats/bathroom.json:
+    aliases:
+      - bathroom
+    type: config
+  thermostats/bedroom.yaml:
+    aliases:
+      - bedroom
+    type: config
+  thermostats/kitchen.yaml:
+    aliases:
+      - kitchen
+    type: config
+  thermostats/living_room.json:
+    aliases:
+      - living_room
+    type: config
+```
+
+## Checkpoint
+
+Ask Omni to check the whole package.
+
+**Web app**
+
+> 🚧 TODO(web): validate the package.
+
+**AI assistant**
+
+> Validate the whole Omni package.
+
+**Command line**
+
+```bash
+omni validate
+```
+
+You should see **4 passed**.
+
+Everything passed… but take a closer look at `thermostats/kitchen.yaml`. Which day is "Funday"? And what time is
+`25:00` in the bedroom? Omni said these files were fine because it hasn't been told what a *correct* thermostat
+file looks like. That's what part 2 is about.
+
+## What you learned
+
+- A **package** is a folder Omni looks after; `omni init` creates one.
+- The **catalog** (`omni.yaml`) lists the files Omni is **tracking**.
+- Settings files are **configs**, and they can be YAML or JSON — Omni handles both.
+- **Aliases** are nicknames for tracked files.
+- `validate` can only catch mistakes once Omni knows the rules.
+
+## Next
+
+Save your work, then move on to part 2:
+
+```bash
+git add -A
+git commit -m "Finish part 1"
+git switch part-2
+```
+
+Not sure you got it right? Compare with the solution: `git diff part-1-solution`.
