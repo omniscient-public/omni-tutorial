@@ -1,4 +1,4 @@
-$schema: omni:local/thermostat_schema
+$schema: omni:local/thermostat_model?schema=1.0.0
 name: Bedroom
 schedule:
   Monday:
