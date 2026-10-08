@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema",
+  "title": "Thermostat",
+  "description": "The settings for one room's thermostat.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "schedule"],
+  "properties": {
+    "name": {
+      "description": "Which room the thermostat is in.",
+      "enum": ["Bedroom", "Kitchen", "Living Room", "Bathroom"]
+    },
+    "schedule": {
+      "description": "For each day, the times the heating changes and the temperature it changes to.",
+      "type": "object",
+      "propertyNames": {
+        "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": {
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "additionalProperties": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 30
+        }
+      }
+    }
+  }
+}
