@@ -1,4 +1,5 @@
 {
+  "$schema": "omni:local/thermostat_schema",
   "name": "Bathroom",
   "schedule": {
     "Monday": {

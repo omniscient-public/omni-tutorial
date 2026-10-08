@@ -1,5 +1,9 @@
 catalogVersion: 1
 targets:
+  schemas/thermostat.schema.json:
+    aliases:
+      - thermostat_schema
+    type: schema
   thermostats/bathroom.json:
     aliases:
       - bathroom

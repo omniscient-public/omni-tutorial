@@ -1,3 +1,4 @@
+$schema: omni:local/thermostat_schema
 name: Bedroom
 schedule:
   Monday:
@@ -5,4 +6,4 @@ schedule:
     "22:00": 15
   Saturday:
     "09:00": 20
-    "25:00": 15
+    "23:00": 15
